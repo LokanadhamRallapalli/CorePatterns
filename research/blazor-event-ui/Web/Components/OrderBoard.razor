@@ -1,0 +1,103 @@
+@implements IAsyncDisposable
+@inject OrderFeed Feed
+@inject IOrderReadModel ReadModel
+@inject IOrderCommands Commands
+
+<table>
+    <thead><tr><th>Order</th><th>Status</th><th>Version</th><th></th></tr></thead>
+    <tbody>
+        @foreach (var row in _rows)
+        {
+            var pending = _pending.ContainsValue(row.OrderId);
+            <tr @key="row.OrderId">
+                <td>@row.OrderId</td><td class="status">@row.Status@(pending ? " (updating)" : "")</td><td class="version">@row.Version</td>
+                <td><button disabled="@pending" @onclick="() => AdvanceAsync(row.OrderId)">Advance</button></td>
+            </tr>
+        }
+    </tbody>
+</table>
+@if (_message is not null) { <p role="status">@_message</p> }
+
+@code {
+    [Parameter] public int RenderIntervalMs { get; set; } = 100;
+
+    private readonly CancellationTokenSource _cts = new();
+    private readonly OrderViewState _state = new();
+    private readonly Dictionary<Guid, int> _pending = [];   // touched only on the renderer's context
+    private OrderRow[] _rows = [];
+    private IDisposable? _subscription;
+    private Task _loop = Task.CompletedTask;
+    private string? _message;
+
+    public int Renders { get; private set; }
+    protected override bool ShouldRender() { Renders++; return true; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        _subscription = Feed.Subscribe(OnEvent, OnGap);                        // 1. subscribe first
+        _state.ApplySnapshot(await ReadModel.GetSnapshotAsync(_cts.Token));    // 2. then load; versions settle the overlap
+        _rows = _state.Rows();
+        if (RenderIntervalMs > 0) _loop = RenderLoopAsync();
+    }
+
+    // Runs on the publisher's thread, so it only updates thread-safe state.
+    private void OnEvent(OrderEvent e)
+    {
+        var changed = _state.Apply(e);
+        if (e.CommandId != Guid.Empty) _ = InvokeAsync(() => { if (_pending.Remove(e.CommandId)) Refresh(); });
+        if (RenderIntervalMs == 0 && changed) _ = InvokeAsync(Refresh);        // one render per event
+    }
+
+    // Events may be missing after a reconnect, so reload; versions make the merge safe.
+    private void OnGap() => _ = InvokeAsync(ReloadAsync);
+
+    private async Task ReloadAsync()
+    {
+        try { _state.ApplySnapshot(await ReadModel.GetSnapshotAsync(_cts.Token)); Refresh(); }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task RenderLoopAsync()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMilliseconds(RenderIntervalMs));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(_cts.Token))
+                if (_state.TakeDirty()) await InvokeAsync(Refresh);            // many events, one render
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private void Refresh() { _rows = _state.Rows(); StateHasChanged(); }
+
+    private async Task AdvanceAsync(int orderId)
+    {
+        var commandId = Guid.NewGuid();
+        _pending[commandId] = orderId;                                         // show intent, not a guessed result
+        _message = null;
+        if (!await Commands.TryAdvanceAsync(orderId, commandId, _cts.Token))
+        {
+            _pending.Remove(commandId);
+            _message = "The system is busy. Try again shortly.";
+            return;
+        }
+        _ = ExpirePendingAsync(commandId);
+    }
+
+    private async Task ExpirePendingAsync(Guid commandId)
+    {
+        try { await Task.Delay(TimeSpan.FromSeconds(10), _cts.Token); }
+        catch (OperationCanceledException) { return; }
+        if (!_pending.Remove(commandId)) return;
+        _message = "This is taking longer than usual. The latest saved state is shown.";
+        await ReloadAsync();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _subscription?.Dispose();                                              // otherwise the feed keeps the component alive
+        await _cts.CancelAsync();
+        await _loop;
+        _cts.Dispose();
+    }
+}
