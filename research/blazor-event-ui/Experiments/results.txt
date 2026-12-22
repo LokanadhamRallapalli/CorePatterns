@@ -1,0 +1,17 @@
+PASS  first render shows the snapshot
+PASS  click shows pending, status not guessed
+PASS  event confirms and clears pending
+PASS  duplicate event did not advance the version twice
+PASS  a reported gap reloads the view
+PASS  dispose removes the subscription
+E5a wrong orders at the end, % of 200 (mean +/- 95% CI, 30 runs)
+  apply every event; load then subscribe: 12.22 +/- 2.78
+  version check; load then subscribe: 11.90 +/- 2.82
+  version check; subscribe then load: 11.88 +/- 2.81
+  version check; subscribe then load; reload on reconnect: 0.00 +/- 0.00
+  apply every event; subscribe then load; reload on reconnect: 0.87 +/- 0.26
+E5b one component, 200 rows, 1,000 events/s for 5 s (mean +/- 95% CI, 10 runs)
+  interval 0 ms: renders 5000.00 +/- 0.00; CPU ms 1422.48 +/- 29.89; MB allocated 211.41 +/- 0.00
+  interval 50 ms: renders 101.00 +/- 0.00; CPU ms 453.39 +/- 14.92; MB allocated 5.86 +/- 0.08
+  interval 100 ms: renders 51.00 +/- 0.00; CPU ms 420.77 +/- 11.50; MB allocated 3.77 +/- 0.00
+  interval 250 ms: renders 21.00 +/- 0.00; CPU ms 416.26 +/- 8.41; MB allocated 2.53 +/- 0.07

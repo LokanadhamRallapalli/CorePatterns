@@ -94,3 +94,7 @@ active or move to CDC when you add replicas.
 - Purge old outbox, inbox and idempotency rows on a schedule.
 - Add OpenTelemetry tracing and metrics, and automated tests.
 - Use Redis subscriptions if Query.Api runs more than one replica.
+
+## Paper and Blazor sample
+
+The preprint, its simulation code and a live Blazor UI sample are in [`research/`](research/README.md).

@@ -1,0 +1,12 @@
+db-first+plain lost/phantom/dup per 10k orders, dup publishes [(101.5, 2.9), (0.0, 0.0), (101.8, 2.7), (0, 0.0)]
+publish-first+plain lost/phantom/dup per 10k orders, dup publishes [(0.0, 0.0), (203.9, 4.3), (104.5, 2.7), (0, 0.0)]
+outbox+plain lost/phantom/dup per 10k orders, dup publishes [(0.0, 0.0), (0.0, 0.0), (195.6, 14.7), (179, 27.7)]
+outbox+inbox lost/phantom/dup per 10k orders, dup publishes [(0.0, 0.0), (0.0, 0.0), (0.0, 0.0), (179, 27.7)]
+relays 1 keyed 0 % events out of order 0.0 0.0
+relays 1 keyed 1 % events out of order 0.0 0.0
+relays 2 keyed 0 % events out of order 4.24 0.07
+relays 2 keyed 1 % events out of order 0.0 0.0
+relays 4 keyed 0 % events out of order 5.43 0.08
+relays 4 keyed 1 % events out of order 0.0 0.0
+relays 8 keyed 0 % events out of order 6.03 0.08
+relays 8 keyed 1 % events out of order 0.0 0.0
