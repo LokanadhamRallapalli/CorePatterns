@@ -1,0 +1,82 @@
+name: order-platform
+
+x-service: &service
+  restart: on-failure
+  depends_on:
+    postgres: { condition: service_healthy }
+    topics: { condition: service_completed_successfully }
+
+services:
+  gateway:
+    build: { context: ., args: { SERVICE: Gateway } }
+    ports: ["8080:8080"]
+    depends_on: [orders, query]
+
+  orders:
+    <<: *service
+    build: { context: ., args: { SERVICE: Orders.Api } }
+    environment:
+      ConnectionStrings__Db: Host=postgres;Database=orders;Username=postgres;Password=postgres
+      Kafka__BootstrapServers: kafka:9092
+
+  inventory:
+    <<: *service
+    build: { context: ., args: { SERVICE: Inventory.Service } }
+    environment:
+      ConnectionStrings__Db: Host=postgres;Database=inventory;Username=postgres;Password=postgres
+      Kafka__BootstrapServers: kafka:9092
+
+  payments:
+    <<: *service
+    build: { context: ., args: { SERVICE: Payments.Service } }
+    environment:
+      ConnectionStrings__Db: Host=postgres;Database=payments;Username=postgres;Password=postgres
+      Kafka__BootstrapServers: kafka:9092
+      Kafka__ConsumerParallelism: 12          # I/O bound: one worker per partition
+      Provider__BaseUrl: http://localhost:8080
+      Provider__FailureRate: ${PROVIDER_FAILURE_RATE:-0.10}
+      Provider__DeclineRate: ${PROVIDER_DECLINE_RATE:-0.05}
+
+  query:
+    <<: *service
+    build: { context: ., args: { SERVICE: Query.Api } }
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development   # enables GraphQL introspection for the demo
+      ConnectionStrings__Db: Host=postgres;Database=readmodel;Username=postgres;Password=postgres
+      Kafka__BootstrapServers: kafka:9092
+
+  postgres:
+    image: postgres:16-alpine
+    environment: { POSTGRES_PASSWORD: postgres }   # demo credentials only
+    volumes: ["./deploy/init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "psql -h 127.0.0.1 -U postgres -d readmodel -c 'select 1' >/dev/null"]
+      interval: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:3.9.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  topics:
+    image: apache/kafka:3.9.0
+    depends_on: { kafka: { condition: service_healthy } }
+    entrypoint: ["/bin/bash", "/create-topics.sh"]
+    volumes: ["./deploy/create-topics.sh:/create-topics.sh:ro"]

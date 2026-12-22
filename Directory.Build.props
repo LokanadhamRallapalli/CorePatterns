@@ -1,0 +1,17 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Floating majors keep this sample restorable. Pin exact versions (and use
+         central package management) before production. To target .NET 8, change
+         the TargetFramework and set EfVersion to 8.*, ResilienceVersion to 8.*. -->
+    <EfVersion>10.*</EfVersion>
+    <KafkaVersion>2.*</KafkaVersion>
+    <ResilienceVersion>10.*</ResilienceVersion>
+    <YarpVersion>2.*</YarpVersion>
+    <HotChocolateVersion>15.*</HotChocolateVersion>
+  </PropertyGroup>
+</Project>
